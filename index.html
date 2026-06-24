@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Wellness Coach</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 10px;
+    }
+
+    .app-container {
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      width: 100%;
+      max-width: 900px;
+      overflow: hidden;
+      animation: slideIn 0.6s ease-out;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(30px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .nav-tabs {
+      display: flex;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      gap: 0;
+    }
+
+    .nav-tab {
+      flex: 1;
+      padding: 15px;
+      text-align: center;
+      color: white;
+      cursor: pointer;
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      background: transparent;
+    }
+
+    .nav-tab:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .nav-tab.active {
+      background: white;
+      color: #667eea;
+      border-bottom: 4px solid #667eea;
+    }
+
+    .page {
+      display: none;
+      padding: 30px;
+      animation: fadeIn 0.4s ease-out;
+    }
+
+    .page.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .header-icon {
+      font-size: 48px;
+      margin-bottom: 15px;
+    }
+
+    h1 {
+      font-size: 28px;
+      color: #333;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    h2 {
+      font-size: 22px;
+      color: #333;
+      margin-bottom: 20px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: #888;
+      font-weight: 400;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    .form-group {
+      animation: fadeIn 0.6s ease-out forwards;
+      opacity: 0;
+    }
+
+    .input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-icon {
+      position: absolute;
+      left: 15px;
+      font-size: 20px;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px 15px 12px 50px;
+      border: 2px solid #e0e0e0;
+      border-radius: 10px;
+      font-size: 14px;
+      transition: all 0.3s ease;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #667eea;
+      background: #f8f9ff;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+
+    input::placeholder {
+      color: #aaa;
+    }
+
+    .button-wrapper {
+      text-align: center;
+      margin-top: 30px;
+    }
+
+    button {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 12px 30px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 25px rgba(102, 126, 234, 0.6);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .loading {
+      display: none;
+      text-align: center;
+      margin-top: 10px;
+    }
+
+    .spinner {
+      border: 3px solid #f3f3f3;
+      border-top: 3px solid #667eea;
+      border-radius: 50%;
+      width: 30px;
+      height: 30px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .result {
+      margin-top: 30px;
+      text-align: center;
+      opacity: 0;
+      transform: scale(0.95);
+      animation: resultShow 0.5s ease-out forwards;
+    }
+
+    @keyframes resultShow {
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    .result-box {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+    }
+
+    .result-icon {
+      font-size: 40px;
+      margin-bottom: 15px;
+    }
+
+    .result-text {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .confidence {
+      font-size: 13px;
+      opacity: 0.9;
+      margin-top: 10px;
+    }
+
+    .confidence-bar {
+      background: rgba(255, 255, 255, 0.3);
+      height: 6px;
+      border-radius: 3px;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+
+    .confidence-fill {
+      background: white;
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.6s ease;
+    }
+
+    .error {
+      background: #ff6b6b;
+      color: white;
+      padding: 15px;
+      border-radius: 10px;
+      margin-top: 20px;
+      font-size: 14px;
+    }
+
+    .stat-card {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 15px;
+      box-shadow: 0 5px 15px rgba(102, 126, 234, 0.2);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      opacity: 0.9;
+      margin-bottom: 5px;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .chart-container {
+      position: relative;
+      height: 300px;
+      margin: 20px 0;
+      background: #f9fafb;
+      padding: 15px;
+      border-radius: 12px;
+    }
+
+    .history-item {
+      background: #f9fafb;
+      padding: 15px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-left: 4px solid #667eea;
+    }
+
+    .history-date {
+      font-size: 12px;
+      color: #888;
+    }
+
+    .history-summary {
+      flex: 1;
+      margin: 0 20px;
+    }
+
+    .history-recommendation {
+      font-weight: 600;
+      color: #333;
+    }
+
+    .settings-group {
+      background: #f9fafb;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+    }
+
+    .settings-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #333;
+      margin-bottom: 15px;
+    }
+
+    .setting-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+      padding-bottom: 15px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    .setting-item:last-child {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .setting-label {
+      font-size: 14px;
+      color: #333;
+    }
+
+    .toggle {
+      position: relative;
+      width: 50px;
+      height: 26px;
+      background: #ccc;
+      border-radius: 13px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    .toggle.active {
+      background: #667eea;
+    }
+
+    .toggle-switch {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 20px;
+      height: 20px;
+      background: white;
+      border-radius: 50%;
+      transition: left 0.3s;
+    }
+
+    .toggle.active .toggle-switch {
+      left: 27px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 15px;
+      margin-bottom: 30px;
+    }
+
+    @media (max-width: 768px) {
+      .nav-tab {
+        font-size: 12px;
+        padding: 12px 8px;
+      }
+
+      .page {
+        padding: 20px;
+      }
+
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Navigation Tabs -->
+    <div class="nav-tabs">
+      <button class="nav-tab active" onclick="switchTab('dashboard')">📊 Dashboard</button>
+      <button class="nav-tab" onclick="switchTab('tracker')">✏️ Add Entry</button>
+      <button class="nav-tab" onclick="switchTab('history')">📋 History</button>
+      <button class="nav-tab" onclick="switchTab('settings')">⚙️ Settings</button>
+    </div>
+
+    <!-- Dashboard Page -->
+    <div id="dashboard" class="page active">
+      <div class="header">
+        <div class="header-icon">📊</div>
+        <h2>Your Wellness Dashboard</h2>
+      </div>
+      <div id="dashboardStats" class="stats-grid"></div>
+      <div class="chart-container">
+        <canvas id="dailyChart"></canvas>
+      </div>
+      <div class="chart-container">
+        <canvas id="trendChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Tracker Page -->
+    <div id="tracker" class="page">
+      <div class="header">
+        <div class="header-icon">💚</div>
+        <h2>Track Your Health</h2>
+        <p class="subtitle">Enter your daily wellness metrics</p>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <div class="input-wrapper">
+            <span class="input-icon">🚶</span>
+            <input type="number" id="steps" placeholder="Steps" min="0">
+          </div>
+        </div>
+        <div class="form-group">
+          <div class="input-wrapper">
+            <span class="input-icon">😴</span>
+            <input type="number" id="sleep" placeholder="Sleep (hours)" step="0.5" min="0" max="24">
+          </div>
+        </div>
+        <div class="form-group">
+          <div class="input-wrapper">
+            <span class="input-icon">❤️</span>
+            <input type="number" id="heartRate" placeholder="Heart rate (bpm)" min="0">
+          </div>
+        </div>
+        <div class="form-group">
+          <div class="input-wrapper">
+            <span class="input-icon">💧</span>
+            <input type="number" id="water" placeholder="Water (glasses)" min="0">
+          </div>
+        </div>
+        <div class="form-group">
+          <div class="input-wrapper">
+            <span class="input-icon">🏃</span>
+            <input type="number" id="exercise" placeholder="Exercise (minutes)" min="0">
+          </div>
+        </div>
+        <div class="form-group">
+          <div class="input-wrapper">
+            <span class="input-icon">🍎</span>
+            <input type="number" id="nutrition" placeholder="Nutrition score (1-10)" min="1" max="10">
+          </div>
+        </div>
+      </div>
+
+      <div class="button-wrapper">
+        <button onclick="getRecommendation()" id="submitBtn">Get AI Recommendation</button>
+        <div class="loading" id="loading">
+          <div class="spinner"></div>
+        </div>
+      </div>
+
+      <div id="result"></div>
+    </div>
+
+    <!-- History Page -->
+    <div id="history" class="page">
+      <div class="header">
+        <div class="header-icon">📋</div>
+        <h2>Your History</h2>
+      </div>
+      <div id="historyList"></div>
+      <div style="text-align: center; margin-top: 20px;">
+        <button onclick="clearHistory()" style="background: #ff6b6b;">🗑️ Clear History</button>
+      </div>
+    </div>
+
+    <!-- Settings Page -->
+    <div id="settings" class="page">
+      <div class="header">
+        <div class="header-icon">⚙️</div>
+        <h2>Settings</h2>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-title">Notifications</div>
+        <div class="setting-item">
+          <span class="setting-label">Daily reminders</span>
+          <div class="toggle" onclick="toggleSetting(this)" data-key="notifications">
+            <div class="toggle-switch"></div>
+          </div>
+        </div>
+        <div class="setting-item">
+          <span class="setting-label">Achievement alerts</span>
+          <div class="toggle" onclick="toggleSetting(this)" data-key="achievements">
+            <div class="toggle-switch"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-title">Personal Goals</div>
+        <div class="form-group">
+          <div class="input-wrapper">
+            <span class="input-icon">🚶</span>
+            <input type="number" id="goalSteps" placeholder="Daily steps goal" min="0" value="10000">
+          </div>
+        </div>
+        <div class="form-group">
+          <div class="input-wrapper">
+            <span class="input-icon">😴</span>
+            <input type="number" id="goalSleep" placeholder="Sleep goal (hours)" step="0.5" min="0" value="8">
+          </div>
+        </div>
+        <div class="form-group">
+          <div class="input-wrapper">
+            <span class="input-icon">💧</span>
+            <input type="number" id="goalWater" placeholder="Water goal (glasses)" min="0" value="8">
+          </div>
+        </div>
+      </div>
+
+      <div class="button-wrapper">
+        <button onclick="saveSettings()">💾 Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let model;
+    let dailyChart, trendChart;
+    let allEntries = [];
+
+    const recommendations = [
+      { icon: "🚶", title: "Time to Move!", message: "You need more activity! Try a 30-minute walk today." },
+      { icon: "😴", title: "Rest & Recover", message: "Get more quality sleep tonight to recharge." },
+      { icon: "⭐", title: "You're Doing Great!", message: "Keep up your excellent wellness routine!" }
+    ];
+
+    // Initialize app
+    async function initApp() {
+      loadDataFromStorage();
+      await createModel();
+      loadSettings();
+      updateDashboard();
+    }
+
+    // Build improved neural network
+    async function createModel() {
+      model = tf.sequential();
+      model.add(tf.layers.dense({units: 16, activation: 'relu', inputShape: [6]}));
+      model.add(tf.layers.dropout({rate: 0.2}));
+      model.add(tf.layers.dense({units: 8, activation: 'relu'}));
+      model.add(tf.layers.dense({units: 3, activation: 'softmax'}));
+
+      model.compile({optimizer: 'adam', loss: 'categoricalCrossentropy', metrics: ['accuracy']});
+
+      // Enhanced training data
+      const xs = tf.tensor2d([
+        [2000, 5, 110, 3, 10, 4],    // poor health
+        [8000, 7, 75, 8, 40, 7],     // good health
+        [4000, 6, 95, 5, 20, 5],     // needs activity
+        [12000, 8, 80, 10, 60, 9],   // excellent
+        [3000, 4, 105, 2, 0, 3],     // poor sleep
+        [10000, 7, 70, 8, 45, 8],    // very good
+        [5000, 5.5, 90, 4, 15, 4],   // mediocre
+      ]);
+
+      const ys = tf.tensor2d([
+        [0,1,0],  // rest needed
+        [0,0,1],  // great
+        [1,0,0],  // walk
+        [0,0,1],  // great
+        [0,1,0],  // rest
+        [0,0,1],  // great
+        [1,0,0],  // walk
+      ]);
+
+      await model.fit(xs, ys, {epochs: 150, verbose: 0});
+      console.log("Model trained!");
+    }
+
+    async function getRecommendation() {
+      const steps = parseInt(document.getElementById('steps').value) || 0;
+      const sleep = parseFloat(document.getElementById('sleep').value) || 0;
+      const heartRate = parseInt(document.getElementById('heartRate').value) || 0;
+      const water = parseInt(document.getElementById('water').value) || 0;
+      const exercise = parseInt(document.getElementById('exercise').value) || 0;
+      const nutrition = parseInt(document.getElementById('nutrition').value) || 0;
+
+      if (steps === 0 && sleep === 0 && heartRate === 0) {
+        showError("Please fill in at least the main health metrics.");
+        return;
+      }
+
+      showLoading(true);
+
+      const input = tf.tensor2d([[steps, sleep, heartRate, water, exercise, nutrition]]);
+      const prediction = model.predict(input);
+      const predictionsArray = prediction.dataSync();
+      const resultIndex = prediction.argMax(-1).dataSync()[0];
+      const confidence = (predictionsArray[resultIndex] * 100).toFixed(1);
+
+      // Save entry
+      const entry = {
+        date: new Date().toISOString(),
+        steps, sleep, heartRate, water, exercise, nutrition,
+        recommendation: resultIndex,
+        confidence
+      };
+      allEntries.push(entry);
+      saveDataToStorage();
+
+      showLoading(false);
+      displayRecommendation(resultIndex, confidence);
+      updateDashboard();
+    }
+
+    function displayRecommendation(index, confidence) {
+      const rec = recommendations[index];
+      const resultDiv = document.getElementById('result');
+      resultDiv.innerHTML = `
+        <div class="result">
+          <div class="result-box">
+            <div class="result-icon">${rec.icon}</div>
+            <div class="result-text">${rec.title}</div>
+            <div>${rec.message}</div>
+            <div class="confidence">
+              Confidence: ${confidence}%
+              <div class="confidence-bar">
+                <div class="confidence-fill" style="width: ${confidence}%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function showLoading(show) {
+      const loading = document.getElementById('loading');
+      const btn = document.getElementById('submitBtn');
+      if (show) {
+        loading.style.display = 'block';
+        btn.disabled = true;
+      } else {
+        loading.style.display = 'none';
+        btn.disabled = false;
+      }
+    }
+
+    function showError(message) {
+      const resultDiv = document.getElementById('result');
+      resultDiv.innerHTML = `<div class="error">⚠️ ${message}</div>`;
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+      document.getElementById(tabName).classList.add('active');
+      event.target.classList.add('active');
+      
+      if (tabName === 'dashboard') {
+        setTimeout(() => {
+          if (dailyChart) dailyChart.resize();
+          if (trendChart) trendChart.resize();
+        }, 100);
+      }
+    }
+
+    function updateDashboard() {
+      updateStats();
+      updateCharts();
+    }
+
+    function updateStats() {
+      if (allEntries.length === 0) {
+        document.getElementById('dashboardStats').innerHTML = '<p style="text-align: center; color: #999;">No data yet. Start tracking to see your stats!</p>';
+        return;
+      }
+
+      const recent = allEntries[allEntries.length - 1];
+      const avgSteps = Math.round(allEntries.reduce((a, e) => a + e.steps, 0) / allEntries.length);
+      const avgSleep = (allEntries.reduce((a, e) => a + e.sleep, 0) / allEntries.length).toFixed(1);
+      const totalWater = allEntries.reduce((a, e) => a + e.water, 0);
+
+      document.getElementById('dashboardStats').innerHTML = `
+        <div class="stat-card">
+          <div class="stat-label">Today's Steps</div>
+          <div class="stat-value">${recent.steps.toLocaleString()}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Last Night's Sleep</div>
+          <div class="stat-value">${recent.sleep.toFixed(1)}h</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Average Steps</div>
+          <div class="stat-value">${avgSteps.toLocaleString()}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Average Sleep</div>
+          <div class="stat-value">${avgSleep}h</div>
+        </div>
+      `;
+    }
+
+    function updateCharts() {
+      const ctx1 = document.getElementById('dailyChart');
+      const ctx2 = document.getElementById('trendChart');
+
+      if (!ctx1 || allEntries.length === 0) return;
+
+      const last7 = allEntries.slice(-7);
+      const labels = last7.map(e => new Date(e.date).toLocaleDateString());
+      const stepsData = last7.map(e => e.steps);
+      const sleepData = last7.map(e => e.sleep * 10); // Scale for visibility
+
+      if (dailyChart) dailyChart.destroy();
+      dailyChart = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {label: 'Steps', data: stepsData, backgroundColor: '#667eea'},
+            {label: 'Sleep (hours x10)', data: sleepData, backgroundColor: '#764ba2'}
+          ]
+        },
+        options: {responsive: true, maintainAspectRatio: false}
+      });
+
+      if (trendChart) trendChart.destroy();
+      trendChart = new Chart(ctx2, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Heart Rate Trend',
+            data: last7.map(e => e.heartRate),
+            borderColor: '#ff6b6b',
+            fill: false,
+            tension: 0.3
+          }]
+        },
+        options: {responsive: true, maintainAspectRatio: false}
+      });
+    }
+
+    function updateHistoryView() {
+      const historyDiv = document.getElementById('historyList');
+      if (allEntries.length === 0) {
+        historyDiv.innerHTML = '<p style="text-align: center; color: #999;">No history yet. Start tracking!</p>';
+        return;
+      }
+
+      historyDiv.innerHTML = allEntries.slice().reverse().map((e, i) => `
+        <div class="history-item">
+          <div>
+            <div class="history-date">${new Date(e.date).toLocaleDateString()}</div>
+            <div class="history-summary">
+              <div class="history-recommendation">${recommendations[e.recommendation].title}</div>
+              <small>Steps: ${e.steps} | Sleep: ${e.sleep}h | HR: ${e.heartRate} bpm</small>
+            </div>
+          </div>
+          <button onclick="deleteEntry(${allEntries.length - 1 - i})" style="background: #ff6b6b; padding: 8px 12px;">Delete</button>
+        </div>
+      `).join('');
+    }
+
+    function deleteEntry(index) {
+      allEntries.splice(index, 1);
+      saveDataToStorage();
+      updateHistoryView();
+      updateDashboard();
+    }
+
+    function clearHistory() {
+      if (confirm('Are you sure you want to clear all history?')) {
+        allEntries = [];
+        saveDataToStorage();
+        updateHistoryView();
+        updateDashboard();
+      }
+    }
+
+    // Storage functions
+    function saveDataToStorage() {
+      localStorage.setItem('wellnessData', JSON.stringify(allEntries));
+    }
+
+    function loadDataFromStorage() {
+      const data = localStorage.getItem('wellnessData');
+      allEntries = data ? JSON.parse(data) : [];
+    }
+
+    function saveSettings() {
+      const settings = {
+        goalSteps: document.getElementById('goalSteps').value,
+        goalSleep: document.getElementById('goalSleep').value,
+        goalWater: document.getElementById('goalWater').value
+      };
+      localStorage.setItem('wellnessSettings', JSON.stringify(settings));
+      alert('✅ Settings saved!');
+    }
+
+    function loadSettings() {
+      const settings = JSON.parse(localStorage.getItem('wellnessSettings') || '{}');
+      if (settings.goalSteps) document.getElementById('goalSteps').value = settings.goalSteps;
+      if (settings.goalSleep) document.getElementById('goalSleep').value = settings.goalSleep;
+      if (settings.goalWater) document.getElementById('goalWater').value = settings.goalWater;
+
+      const toggles = localStorage.getItem('wellnessToggles') ? JSON.parse(localStorage.getItem('wellnessToggles')) : {};
+      Object.keys(toggles).forEach(key => {
+        const toggle = document.querySelector(`[data-key="${key}"]`);
+        if (toggle && toggles[key]) toggle.classList.add('active');
+      });
+    }
+
+    function toggleSetting(el) {
+      el.classList.toggle('active');
+      const toggles = {};
+      document.querySelectorAll('.toggle').forEach(t => {
+        toggles[t.dataset.key] = t.classList.contains('active');
+      });
+      localStorage.setItem('wellnessToggles', JSON.stringify(toggles));
+    }
+
+    // Initialize on load
+    window.addEventListener('load', initApp);
+
+    // Update history view when switching to history tab
+    const navTabs = document.querySelectorAll('.nav-tab');
+    navTabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => {
+        if (i === 2) updateHistoryView();
+      });
+    });
+  </script>
+</body>
+</html>
